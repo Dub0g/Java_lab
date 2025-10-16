@@ -10,6 +10,23 @@ public class Product {
     private double price;
     private int stock;
 
+    public enum ProductStatus {
+        IN_STOCK,
+        OUT_OF_STOCK,
+        DISCONTINUED
+    }
+
+    private ProductStatus status;
+
+    public void setStatus(ProductStatus status) {
+        this.status = status;
+    }
+
+    public ProductStatus getStatus() {
+        return status;
+    }
+
+
     // Конструктор з валідацією
     public Product(String name, Category category, double price, int stock) {
         Utils.validateName(name);
@@ -18,6 +35,7 @@ public class Product {
         this.category = category;
         this.price = price;
         this.stock = stock;
+        this.status = ProductStatus.OUT_OF_STOCK; // значення за замовчуванням
     }
 
     // Factory-метод

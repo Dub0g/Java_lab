@@ -9,6 +9,25 @@ public class Order {
     private List<Product> products;
     private LocalDate orderDate;
 
+   public enum OrderStatus {
+       PENDING,
+       PROCESSING,
+       SHIPPED,
+       DELIVERED,
+       CANCELED
+   }
+
+
+    private Order.OrderStatus status;
+
+    public void setStatus(Order.OrderStatus status) {
+        this.status = status;
+    }
+
+    public Order.OrderStatus getStatus() {
+        return status;
+    }
+
     public Order(Customer customer, List<Product> products, LocalDate orderDate) {
         if (customer == null || products == null || products.isEmpty()) {
             throw new IllegalArgumentException("Order must have customer and at least one product");
