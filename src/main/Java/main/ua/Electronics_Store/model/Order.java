@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
+import java.util.Comparator;
+
 public class Order {
     private Customer customer;
     private List<Product> products;
@@ -72,4 +74,15 @@ public class Order {
     public int hashCode() {
         return Objects.hash(customer, products, orderDate);
     }
+
+
+
+    public static Comparator<Order> byDate() {
+        return Comparator.comparing(Order::getOrderDate);
+    }
+
+    public static Comparator<Order> byCustomerName() {
+        return Comparator.comparing(order -> order.getCustomer().firstName());
+    }
+
 }

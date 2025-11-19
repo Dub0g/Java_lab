@@ -4,6 +4,8 @@ import main.ua.Electronics_Store.util.Utils;
 
 import java.util.Objects;
 
+import java.util.Comparator;
+
 public class Product {
     private String name;
     private Category category;
@@ -99,5 +101,30 @@ public class Product {
     @Override
     public int hashCode() {
         return Objects.hash(name, category, price, stock);
+    }
+
+    // Сортування за імʼям товару
+    public static Comparator<Product> byName() {
+        return Comparator.comparing(Product::getName);
+    }
+
+    // Сортування за ціною
+    public static Comparator<Product> byPrice() {
+        return Comparator.comparingDouble(Product::getPrice);
+    }
+
+    // Сортування за кількістю на складі
+    public static Comparator<Product> byStock() {
+        return Comparator.comparingInt(Product::getStock);
+    }
+
+    // Сортування за назвою категорії
+    public static Comparator<Product> byCategory() {
+        return Comparator.comparing(p -> p.getCategory().name());
+    }
+
+    // Сортування за статусом (IN_STOCK → OUT_OF_STOCK → DISCONTINUED)
+    public static Comparator<Product> byStatus() {
+        return Comparator.comparing(Product::getStatus);
     }
 }
