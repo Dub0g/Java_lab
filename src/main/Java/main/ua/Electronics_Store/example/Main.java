@@ -1,37 +1,100 @@
 package main.ua.Electronics_Store.example;
 
 import main.ua.Electronics_Store.model.*;
-import main.ua.Electronics_Store.repository.GenericRepository;
-import main.ua.Electronics_Store.util.IdentityExtractor;
+import main.ua.Electronics_Store.repository.*;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class Main {
     public static void main(String[] args) {
-        System.out.println(" ЛР4: Перевірка GenericRepository ");
+        System.out.println("Demo: Stream API & specialized repositories\n");
 
-        // Репозиторій для покупців
-        GenericRepository<Customer> customerRepo = new GenericRepository<>(Customer::email);
+        // --- Setup repositories ---
+        CategoryRepository categoryRepo = new CategoryRepository();
+        ProductRepository productRepo = new ProductRepository();
+        CustomerRepository customerRepo = new CustomerRepository();
+        OrderRepository orderRepo = new OrderRepository();
+        SupplierRepository supplierRepo = new SupplierRepository();
+
+        // --- Create some entities ---
+        Category electronics = Category.of("Electronics", "Devices and gadgets");
+        Category home = Category.of("Home", "Home appliances");
+        Category toys = Category.of("Toys", "Toys and games for kids");
+
+        categoryRepo.add(electronics);
+        categoryRepo.add(home);
+        categoryRepo.add(toys);
+
+        Product p1 = Product.of("Smartphone", electronics, 699.99, 50);
+        Product p2 = Product.of("Laptop", electronics, 1299.0, 20);
+        Product p3 = Product.of("Vacuum", home, 199.0, 15);
+        Product p4 = Product.of("Toy Car", toys, 19.99, 100);
+
+        productRepo.add(p1);
+        productRepo.add(p2);
+        productRepo.add(p3);
+        productRepo.add(p4);
+
         Customer anna = new Customer("Anna", "Petrenko", "anna.petrenko@gmail.com");
         Customer ivan = new Customer("Ivan", "Kovalenko", "ivan.kovalenko@gmail.com");
 
         customerRepo.add(anna);
         customerRepo.add(ivan);
 
-        System.out.println("Усі покупці:");
-        customerRepo.getAll().forEach(System.out::println);
+        // Orders
+        Order o1 = Order.of(anna, List.of(p1, p4), LocalDate.of(2025, 11, 1));
+        Order o2 = Order.of(ivan, List.of(p2, p3), LocalDate.of(2025, 11, 5));
 
-        System.out.println("\nПошук за email = anna.petrenko@gmail.com");
-        customerRepo.findByIdentity("anna.petrenko@gmail.com")
-                .ifPresentOrElse(
-                        c -> System.out.println("Знайдено: " + c),
-                        () -> System.out.println("Не знайдено.")
-                );
+        orderRepo.add(o1);
+        orderRepo.add(o2);
 
-        // Репозиторій для категорій
-        GenericRepository<Category> categoryRepo = new GenericRepository<>(Category::name);
-        Category electronics = new Category("Electronics", "Devices and gadgets");
-        categoryRepo.add(electronics);
+        // Suppliers
+        Supplier s1 = new Supplier("ElectroCo", "support@electroco.example");
+        Supplier s2 = new Supplier("HomeGoods", "contact@homegoods.example");
+        supplierRepo.add(s1);
+        supplierRepo.add(s2);
 
-        System.out.println("\n Категорії:");
-        categoryRepo.getAll().forEach(System.out::println);
+        // --- Demonstrate Stream searches ---
+        System.out.println("Products in price range 100..800:");
+        productRepo.findByPriceRange(100, 800).forEach(System.out::println);
+
+        System.out.println("\nProducts containing 'toy' in name:");
+        productRepo.findByNameContains("toy").forEach(System.out::println);
+
+        System.out.println("\nCategories containing 'home' in description:");
+        categoryRepo.findByDescriptionContains("home").forEach(System.out::println);
+
+        System.out.println("\nAll product names from orders (flatMap + distinct):");
+        orderRepo.allProductNamesFromOrders().forEach(System.out::println);
+
+        // Terminal operations: collect, reduce, forEach
+        System.out.println("\nAll product names collected:");
+        List<String> names = productRepo.getAll().stream().map(Product::getName).collect(Collectors.toList());
+        names.forEach(System.out::println);
+
+        double totalValue = productRepo.getAll().stream().map(Product::getPrice).reduce(0.0, Double::sum);
+        System.out.println("\nTotal products value (reduce): " + totalValue);
+
+        // Performance: stream vs parallelStream (simple demonstration)
+        List<Product> many = productRepo.getAll();
+        int runs = 200_000; // increase amount of operations by repeating mapping
+
+        long t1 = System.nanoTime();
+        for (int i = 0; i < runs; i++) {
+            many.stream().map(Product::getName).collect(Collectors.toList());
+        }
+        long dur1 = System.nanoTime() - t1;
+
+        long t2 = System.nanoTime();
+        for (int i = 0; i < runs; i++) {
+            many.parallelStream().map(Product::getName).collect(Collectors.toList());
+        }
+        long dur2 = System.nanoTime() - t2;
+
+        System.out.println("\nstream total ns: " + dur1 + ", parallelStream total ns: " + dur2);
+
+        System.out.println("\nDone demo.");
     }
 }
