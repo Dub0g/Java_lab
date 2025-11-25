@@ -7,7 +7,8 @@ import main.ua.Electronics_Store.util.IdentityExtractor;
 
 public class GenericRepository<T> {
 
-    private final List<T> items = new ArrayList<>();
+    // Use a thread-safe list so repositories can be populated from multiple threads
+    private final List<T> items = Collections.synchronizedList(new ArrayList<>());
     private final IdentityExtractor<T> extractor;
     private static final Logger logger = Logger.getLogger(GenericRepository.class.getName());
 
@@ -31,8 +32,22 @@ public class GenericRepository<T> {
             }
         }
 
+        // thread-safe add provided by synchronized list
         items.add(item);
         logger.info("Added: " + item);
+    }
+
+    /**
+     * Add multiple items into the repository. This method validates each item
+     * and is safe to call from multiple threads.
+     */
+    public void addAll(Collection<T> newItems) {
+        if (newItems == null || newItems.isEmpty()) return;
+
+        // validate and add each item using the public add() which performs checks
+        for (T t : newItems) {
+            add(t);
+        }
     }
 
     public boolean remove(T item) {

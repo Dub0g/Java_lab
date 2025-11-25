@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.File;
 import java.util.stream.Collectors;
 import main.ua.Electronics_Store.util.SerializationService;
+import main.ua.Electronics_Store.util.ParallelProcessingService;
 import main.ua.Electronics_Store.model.DataContainer;
 
 public class Main {
@@ -85,26 +86,117 @@ public class Main {
                 supplierRepo.getAll()
         );
 
-        File jsonFile = new File(jsonPath);
-        File yamlFile = new File(yamlPath);
+        // Persist each collection into separate files (JSON + YAML) for parallel loading demo
+        File baseJsonDir = new File("output/json");
+        File baseYamlDir = new File("output/yaml");
+
+        File categoriesJson = new File(baseJsonDir, "categories.json");
+        File productsJson = new File(baseJsonDir, "products.json");
+        File customersJson = new File(baseJsonDir, "customers.json");
+        File ordersJson = new File(baseJsonDir, "orders.json");
+        File suppliersJson = new File(baseJsonDir, "suppliers.json");
+
+        File containerJson = new File(jsonPath);
 
         try {
-            ser.saveToJson(container.getCategories(), jsonFile);
-            ser.saveToYaml(container.getCategories(), yamlFile);
+            ser.saveToJson(container.getCategories(), categoriesJson);
+            ser.saveToJson(container.getProducts(), productsJson);
+            ser.saveToJson(container.getCustomers(), customersJson);
+            ser.saveToJson(container.getOrders(), ordersJson);
+            ser.saveToJson(container.getSuppliers(), suppliersJson);
+
+            // also save whole container to demonstrate object-level serialization
+            ser.saveObjectToJson(container, containerJson);
         } catch (Exception e) {
             System.out.println("Serialization failed: " + e.getMessage());
         }
 
-        // Load back into new repos and compare
-        try {
-            List<Category> loadedJson = ser.loadFromJson(jsonFile, Category.class);
-            List<Category> loadedYaml = ser.loadFromYaml(yamlFile, Category.class);
+        // --- Parallel load demo ---
+        System.out.println("\n--- Parallel loading into repos (CompletableFuture) ---");
 
-            System.out.println("\nLoaded JSON categories: " + loadedJson.size());
-            System.out.println("Loaded YAML categories: " + loadedYaml.size());
-        } catch (Exception e) {
-            System.out.println("Deserialization failed: " + e.getMessage());
+        CategoryRepository loadedCats = new CategoryRepository();
+        ProductRepository loadedProds = new ProductRepository();
+        CustomerRepository loadedCust = new CustomerRepository();
+        OrderRepository loadedOrders = new OrderRepository();
+        SupplierRepository loadedSuppliers = new SupplierRepository();
+
+        var cpuCount = Runtime.getRuntime().availableProcessors();
+
+        var fCats = java.util.concurrent.CompletableFuture.supplyAsync(() -> ser.loadFromJson(categoriesJson, Category.class));
+        var fProds = java.util.concurrent.CompletableFuture.supplyAsync(() -> ser.loadFromJson(productsJson, Product.class));
+        var fCust = java.util.concurrent.CompletableFuture.supplyAsync(() -> ser.loadFromJson(customersJson, Customer.class));
+        var fOrders = java.util.concurrent.CompletableFuture.supplyAsync(() -> ser.loadFromJson(ordersJson, Order.class));
+        var fSuppliers = java.util.concurrent.CompletableFuture.supplyAsync(() -> ser.loadFromJson(suppliersJson, Supplier.class));
+
+        var combined = java.util.concurrent.CompletableFuture.allOf(fCats, fProds, fCust, fOrders, fSuppliers)
+                .thenApply(v -> {
+                    List<Category> c = fCats.join();
+                    List<Product> p = fProds.join();
+                    List<Customer> cu = fCust.join();
+                    List<Order> o = fOrders.join();
+                    List<Supplier> s = fSuppliers.join();
+
+                    // Add into repositories (repositories are thread-safe)
+                    loadedCats.addAll(c);
+                    loadedProds.addAll(p);
+                    loadedCust.addAll(cu);
+                    loadedOrders.addAll(o);
+                    loadedSuppliers.addAll(s);
+
+                    return null;
+                });
+
+        combined.join();
+
+        System.out.println("Loaded categories: " + loadedCats.size());
+        System.out.println("Loaded products: " + loadedProds.size());
+        System.out.println("Loaded customers: " + loadedCust.size());
+        System.out.println("Loaded orders: " + loadedOrders.size());
+        System.out.println("Loaded suppliers: " + loadedSuppliers.size());
+
+        // --- Parallel processing: compare parallelStream vs ExecutorService vs CompletableFuture ---
+        System.out.println("\n--- Parallel processing comparison (count products > 100 price) ---");
+
+        var prodsSnapshot = loadedProds.getAll();
+
+        var rStream = ParallelProcessingService.timeSupplier(() -> prodsSnapshot.stream().filter(p -> p.getPrice() > 100).count());
+        System.out.println("stream count=" + rStream.value() + " took " + rStream.millis() + "ms");
+
+        var rParallel = ParallelProcessingService.timeSupplier(() -> prodsSnapshot.parallelStream().filter(p -> p.getPrice() > 100).count());
+        System.out.println("parallelStream count=" + rParallel.value() + " took " + rParallel.millis() + "ms");
+
+        // ExecutorService approach: split into tasks and sum
+        int parts = Math.max(2, cpuCount);
+        int chunk = Math.max(1, prodsSnapshot.size() / parts);
+        List<java.util.concurrent.Callable<Long>> tasks = new java.util.ArrayList<>();
+        for (int i = 0; i < prodsSnapshot.size(); i += chunk) {
+            int from = i;
+            int to = Math.min(prodsSnapshot.size(), i + chunk);
+            tasks.add(() -> {
+                long count = prodsSnapshot.subList(from, to).stream().filter(p -> p.getPrice() > 100).count();
+                System.out.println("Task handled range [" + from + "," + to + "] => " + count);
+                return count;
+            });
         }
+
+        var p3timed = ParallelProcessingService.timeSupplier(() -> {
+            List<Long> partsRes = ParallelProcessingService.runWithExecutor(tasks, cpuCount);
+            long sum = partsRes.stream().mapToLong(Long::longValue).sum();
+            return sum;
+        });
+
+        System.out.println("ExecutorService count=" + p3timed.value() + " took " + p3timed.millis() + "ms");
+
+        // CompletableFuture approach: async per-product count and combine
+        var p4timed = ParallelProcessingService.timeSupplier(() -> {
+            List<java.util.concurrent.CompletableFuture<Long>> futures = new java.util.ArrayList<>();
+            for (var product : prodsSnapshot) {
+                futures.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> product.getPrice() > 100 ? 1L : 0L));
+            }
+            long total = futures.stream().mapToLong(f -> f.join()).sum();
+            return total;
+        });
+        System.out.println("CompletableFuture per-item count=" + p4timed.value() + " took " + p4timed.millis() + "ms");
 
         // --- Demonstrate Stream searches ---
         System.out.println("Products in price range 100..800:");

@@ -74,4 +74,49 @@ public class SerializationService {
             throw new DataSerializationException("Failed to load YAML", e);
         }
     }
+
+    // --- Object-level serialization (single objects like DataContainer) ---
+    public void saveObjectToJson(Object obj, File file) {
+        try {
+            file.getParentFile().mkdirs();
+            jsonMapper.writerWithDefaultPrettyPrinter().writeValue(file, obj);
+            logger.info("Saved object JSON to: " + file.getAbsolutePath());
+        } catch (IOException e) {
+            logger.severe("Failed saving object JSON to: " + file.getAbsolutePath() + " — " + e.getMessage());
+            throw new DataSerializationException("Failed to save object JSON", e);
+        }
+    }
+
+    public <T> T loadObjectFromJson(File file, Class<T> clazz) {
+        try {
+            T obj = jsonMapper.readValue(file, clazz);
+            logger.info("Loaded object JSON from: " + file.getAbsolutePath());
+            return obj;
+        } catch (IOException e) {
+            logger.severe("Failed loading object JSON from: " + file.getAbsolutePath() + " — " + e.getMessage());
+            throw new DataSerializationException("Failed to load object JSON", e);
+        }
+    }
+
+    public void saveObjectToYaml(Object obj, File file) {
+        try {
+            file.getParentFile().mkdirs();
+            yamlMapper.writerWithDefaultPrettyPrinter().writeValue(file, obj);
+            logger.info("Saved object YAML to: " + file.getAbsolutePath());
+        } catch (IOException e) {
+            logger.severe("Failed saving object YAML to: " + file.getAbsolutePath() + " — " + e.getMessage());
+            throw new DataSerializationException("Failed to save object YAML", e);
+        }
+    }
+
+    public <T> T loadObjectFromYaml(File file, Class<T> clazz) {
+        try {
+            T obj = yamlMapper.readValue(file, clazz);
+            logger.info("Loaded object YAML from: " + file.getAbsolutePath());
+            return obj;
+        } catch (IOException e) {
+            logger.severe("Failed loading object YAML from: " + file.getAbsolutePath() + " — " + e.getMessage());
+            throw new DataSerializationException("Failed to load object YAML", e);
+        }
+    }
 }
