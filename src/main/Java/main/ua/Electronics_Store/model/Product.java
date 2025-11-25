@@ -7,6 +7,10 @@ import java.util.Objects;
 import java.util.Comparator;
 
 public class Product {
+    public Product() {
+        // default constructor needed for deserialization
+        this.status = ProductStatus.OUT_OF_STOCK;
+    }
     private String name;
     private Category category;
     private double price;

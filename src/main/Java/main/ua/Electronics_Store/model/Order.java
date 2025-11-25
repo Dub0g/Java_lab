@@ -7,6 +7,9 @@ import java.util.Objects;
 import java.util.Comparator;
 
 public class Order {
+    public Order() {
+        // default constructor for deserialization
+    }
     private Customer customer;
     private List<Product> products;
     private LocalDate orderDate;
@@ -47,12 +50,24 @@ public class Order {
         return customer;
     }
 
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
+    }
+
     public List<Product> getProducts() {
         return products;
     }
 
+    public void setProducts(List<Product> products) {
+        this.products = products;
+    }
+
     public LocalDate getOrderDate() {
         return orderDate;
+    }
+
+    public void setOrderDate(LocalDate orderDate) {
+        this.orderDate = orderDate;
     }
 
     @Override

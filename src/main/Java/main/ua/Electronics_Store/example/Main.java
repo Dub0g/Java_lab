@@ -5,7 +5,12 @@ import main.ua.Electronics_Store.repository.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Properties;
+import java.io.InputStream;
+import java.io.File;
 import java.util.stream.Collectors;
+import main.ua.Electronics_Store.util.SerializationService;
+import main.ua.Electronics_Store.model.DataContainer;
 
 public class Main {
     public static void main(String[] args) {
@@ -55,7 +60,61 @@ public class Main {
         Supplier s2 = new Supplier("HomeGoods", "contact@homegoods.example");
         supplierRepo.add(s1);
         supplierRepo.add(s2);
+        // --- Serialization demo ---
+        // Load config
+        Properties cfg = new Properties();
+        try (InputStream is = Main.class.getClassLoader().getResourceAsStream("config.properties")) {
+            if (is != null) cfg.load(is);
+        } catch (Exception e) {
+            System.out.println("Failed to load config.properties: " + e.getMessage());
+        }
 
+        String jsonPath = cfg.getProperty("json.file", "output/data.json");
+        String yamlPath = cfg.getProperty("yaml.file", "output/data.yaml");
+        int genCount = Integer.parseInt(cfg.getProperty("generate.count", "10"));
+
+        SerializationService ser = new SerializationService();
+
+        DataContainer container = new DataContainer(
+                categoryRepo.getAll(),
+                productRepo.getAll(),
+                customerRepo.getAll(),
+                orderRepo.getAll(),
+                supplierRepo.getAll()
+        );
+
+        File jsonFile = new File(jsonPath);
+        File yamlFile = new File(yamlPath);
+
+        try {
+            // Save the entire container (all entities) into JSON/YAML
+            ser.saveObjectToJson(container, jsonFile);
+            ser.saveObjectToYaml(container, yamlFile);
+        } catch (Exception e) {
+            System.out.println("Serialization failed: " + e.getMessage());
+        }
+
+        // Load back into new repos and compare
+        try {
+            DataContainer loadedJson = ser.loadObjectFromJson(jsonFile, DataContainer.class);
+            DataContainer loadedYaml = ser.loadObjectFromYaml(yamlFile, DataContainer.class);
+
+            System.out.println("\nLoaded JSON container: " + loadedJson);
+            System.out.println("Loaded YAML container: " + loadedYaml);
+
+            // Compare whole containers
+            System.out.println("JSON round-trip equals original: " + container.equals(loadedJson));
+            System.out.println("YAML round-trip equals original: " + container.equals(loadedYaml));
+
+            // Create new repos and populate from loaded JSON as example
+            CategoryRepository newCategoryRepo = new CategoryRepository();
+            if (loadedJson != null && loadedJson.getCategories() != null) {
+                loadedJson.getCategories().forEach(newCategoryRepo::add);
+            }
+            System.out.println("New repo categories size: " + newCategoryRepo.size());
+        } catch (Exception e) {
+            System.out.println("Deserialization failed: " + e.getMessage());
+        }
         // --- Demonstrate Stream searches ---
         System.out.println("Products in price range 100..800:");
         productRepo.findByPriceRange(100, 800).forEach(System.out::println);
