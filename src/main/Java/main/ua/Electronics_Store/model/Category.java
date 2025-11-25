@@ -6,11 +6,27 @@ import main.ua.Electronics_Store.util.Utils;
 import java.util.Comparator;
 
 
-public record Category(String name, String description) implements Comparable<Category> {
+import main.ua.Electronics_Store.exceptions.InvalidDataException;
+import main.ua.Electronics_Store.model.Validatable;
+import main.ua.Electronics_Store.util.ValidationHelper;
+
+
+public record Category(String name, String description) implements Comparable<Category>, Validatable {
 
     public Category {
-        Utils.validateName(name);
-        Utils.validateName(description);
+        // validate in constructor
+        StringBuilder sb = new StringBuilder();
+        boolean nameEmpty = !ValidationHelper.isNonEmpty(name);
+        boolean descEmpty = !ValidationHelper.isNonEmpty(description);
+        if (nameEmpty) sb.append("name: cannot be empty; ");
+        if (descEmpty) sb.append("description: cannot be empty; ");
+        if (sb.length() > 0) {
+            // keep previous behavior for single name error
+            if (nameEmpty && !descEmpty) {
+                throw new IllegalArgumentException("Name cannot be empty");
+            }
+            throw new RuntimeException(new InvalidDataException(sb.toString()));
+        }
     }
 
     public static Category of(String name, String description) {
@@ -39,5 +55,13 @@ public record Category(String name, String description) implements Comparable<Ca
     public static Comparator<Category> byDescriptionThenName() {
         return Comparator.comparing(Category::description)
                 .thenComparing(Category::name);
+    }
+
+    @Override
+    public void validate() throws InvalidDataException {
+        StringBuilder sb = new StringBuilder();
+        if (!ValidationHelper.isNonEmpty(name)) sb.append("name: cannot be empty; ");
+        if (!ValidationHelper.isNonEmpty(description)) sb.append("description: cannot be empty; ");
+        if (sb.length() > 0) throw new InvalidDataException(sb.toString());
     }
 }

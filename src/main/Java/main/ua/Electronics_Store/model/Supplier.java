@@ -5,14 +5,25 @@ import main.ua.Electronics_Store.util.Utils;
 
 import java.util.Comparator;
 
-public record Supplier(String firstName, String contactInfo) {
+import main.ua.Electronics_Store.model.Validatable;
+import main.ua.Electronics_Store.util.ValidationHelper;
+import main.ua.Electronics_Store.exceptions.InvalidDataException;
+
+public record Supplier(String firstName, String contactInfo) implements Validatable {
 
     public Supplier {
-        Utils.validateName(firstName);
-        Utils.validateName(contactInfo);
+        StringBuilder sb = new StringBuilder();
+        if (!ValidationHelper.isNonEmpty(firstName)) sb.append("firstName: cannot be empty; ");
+        if (!ValidationHelper.isNonEmpty(contactInfo)) sb.append("contactInfo: cannot be empty; ");
+        if (sb.length() > 0) throw new RuntimeException(new InvalidDataException(sb.toString()));
     }
 
     public static Supplier of(String firstName, String contactInfo) throws InvalidDataException {
+        // factory that throws InvalidDataException directly
+        StringBuilder sb = new StringBuilder();
+        if (!ValidationHelper.isNonEmpty(firstName)) sb.append("firstName: cannot be empty; ");
+        if (!ValidationHelper.isNonEmpty(contactInfo)) sb.append("contactInfo: cannot be empty; ");
+        if (sb.length() > 0) throw new InvalidDataException(sb.toString());
         return new Supplier(firstName, contactInfo);
     }
 
@@ -22,6 +33,14 @@ public record Supplier(String firstName, String contactInfo) {
 
     public static Comparator<Supplier> byContactInfo() {
         return Comparator.comparing(Supplier::contactInfo);
+    }
+
+    @Override
+    public void validate() throws InvalidDataException {
+        StringBuilder sb = new StringBuilder();
+        if (!ValidationHelper.isNonEmpty(firstName)) sb.append("firstName: cannot be empty; ");
+        if (!ValidationHelper.isNonEmpty(contactInfo)) sb.append("contactInfo: cannot be empty; ");
+        if (sb.length() > 0) throw new InvalidDataException(sb.toString());
     }
 
 }

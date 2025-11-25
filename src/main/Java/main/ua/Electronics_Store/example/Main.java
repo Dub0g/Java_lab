@@ -5,11 +5,29 @@ import main.ua.Electronics_Store.repository.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Properties;
+import java.io.InputStream;
+import java.io.File;
 import java.util.stream.Collectors;
+import main.ua.Electronics_Store.util.SerializationService;
+import main.ua.Electronics_Store.model.DataContainer;
 
 public class Main {
     public static void main(String[] args) {
         System.out.println("Demo: Stream API & specialized repositories\n");
+
+        // Load config
+        Properties cfg = new Properties();
+        try (InputStream is = Main.class.getClassLoader().getResourceAsStream("config.properties")) {
+            if (is != null) cfg.load(is);
+        } catch (Exception e) {
+            System.out.println("Failed to load config.properties: " + e.getMessage());
+        }
+
+        String jsonPath = cfg.getProperty("json.file", "output/data.json");
+        String yamlPath = cfg.getProperty("yaml.file", "output/data.yaml");
+        int genCount = Integer.parseInt(cfg.getProperty("generate.count", "10"));
+
 
         // --- Setup repositories ---
         CategoryRepository categoryRepo = new CategoryRepository();
@@ -55,6 +73,38 @@ public class Main {
         Supplier s2 = new Supplier("HomeGoods", "contact@homegoods.example");
         supplierRepo.add(s1);
         supplierRepo.add(s2);
+
+        // --- Serialization demo ---
+        SerializationService ser = new SerializationService();
+
+        DataContainer container = new DataContainer(
+                categoryRepo.getAll(),
+                productRepo.getAll(),
+                customerRepo.getAll(),
+                orderRepo.getAll(),
+                supplierRepo.getAll()
+        );
+
+        File jsonFile = new File(jsonPath);
+        File yamlFile = new File(yamlPath);
+
+        try {
+            ser.saveToJson(container.getCategories(), jsonFile);
+            ser.saveToYaml(container.getCategories(), yamlFile);
+        } catch (Exception e) {
+            System.out.println("Serialization failed: " + e.getMessage());
+        }
+
+        // Load back into new repos and compare
+        try {
+            List<Category> loadedJson = ser.loadFromJson(jsonFile, Category.class);
+            List<Category> loadedYaml = ser.loadFromYaml(yamlFile, Category.class);
+
+            System.out.println("\nLoaded JSON categories: " + loadedJson.size());
+            System.out.println("Loaded YAML categories: " + loadedYaml.size());
+        } catch (Exception e) {
+            System.out.println("Deserialization failed: " + e.getMessage());
+        }
 
         // --- Demonstrate Stream searches ---
         System.out.println("Products in price range 100..800:");

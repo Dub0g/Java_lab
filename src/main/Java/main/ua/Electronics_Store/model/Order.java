@@ -31,9 +31,11 @@ public class Order {
     }
 
     public Order(Customer customer, List<Product> products, LocalDate orderDate) {
-        if (customer == null || products == null || products.isEmpty()) {
-            throw new IllegalArgumentException("Order must have customer and at least one product");
-        }
+        StringBuilder sb = new StringBuilder();
+        if (customer == null) sb.append("customer: cannot be null; ");
+        if (products == null || products.isEmpty()) sb.append("products: must contain at least one product; ");
+        if (orderDate == null) sb.append("orderDate: cannot be null; ");
+        if (sb.length() > 0) throw new IllegalArgumentException(sb.toString());
         this.customer = customer;
         this.products = products;
         this.orderDate = orderDate;

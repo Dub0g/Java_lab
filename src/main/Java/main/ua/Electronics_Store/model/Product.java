@@ -1,6 +1,8 @@
 package main.ua.Electronics_Store.model;
 
 import main.ua.Electronics_Store.util.Utils;
+import main.ua.Electronics_Store.util.ValidationHelper;
+import main.ua.Electronics_Store.exceptions.InvalidDataException;
 
 import java.util.Objects;
 
@@ -31,8 +33,12 @@ public class Product {
 
     // Конструктор з валідацією
     public Product(String name, Category category, double price, int stock) {
-        Utils.validateName(name);
-        Utils.validatePrice(price);
+        StringBuilder sb = new StringBuilder();
+        if (name == null || name.trim().isEmpty()) sb.append("name: cannot be empty; ");
+        if (category == null) sb.append("category: cannot be null; ");
+        if (!ValidationHelper.isPositive(price)) sb.append("price: must be positive; ");
+        if (stock < 0) sb.append("stock: cannot be negative; ");
+        if (sb.length() > 0) throw new RuntimeException(new InvalidDataException(sb.toString()));
         this.name = name;
         this.category = category;
         this.price = price;
@@ -51,7 +57,9 @@ public class Product {
     }
 
     public void setName(String name) {
-        Utils.validateName(name);
+        if (name == null || name.trim().isEmpty()) {
+            throw new RuntimeException(new InvalidDataException("name: cannot be empty"));
+        }
         this.name = name;
     }
 
@@ -60,6 +68,7 @@ public class Product {
     }
 
     public void setCategory(Category category) {
+        if (category == null) throw new RuntimeException(new InvalidDataException("category: cannot be null"));
         this.category = category;
     }
 
@@ -68,7 +77,7 @@ public class Product {
     }
 
     public void setPrice(double price) {
-        Utils.validatePrice(price);
+        if (!ValidationHelper.isPositive(price)) throw new RuntimeException(new InvalidDataException("price: must be positive"));
         this.price = price;
     }
 
@@ -77,6 +86,7 @@ public class Product {
     }
 
     public void setStock(int stock) {
+        if (stock < 0) throw new RuntimeException(new InvalidDataException("stock: cannot be negative"));
         this.stock = stock;
     }
 

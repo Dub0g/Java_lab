@@ -6,19 +6,40 @@ import main.ua.Electronics_Store.util.Utils;
 
 import java.util.Comparator;
 
-public record Customer(String firstName, String lastName, String email) {
+import main.ua.Electronics_Store.model.Validatable;
+import main.ua.Electronics_Store.util.ValidationHelper;
+
+public record Customer(String firstName, String lastName, String email) implements Validatable {
 
     public Customer {
-        try {
-            Utils.validateName(firstName);
-            Utils.validateName(lastName);
+        StringBuilder sb = new StringBuilder();
+        boolean firstEmpty = !ValidationHelper.isNonEmpty(firstName);
+        boolean lastEmpty = !ValidationHelper.isNonEmpty(lastName);
+        boolean emailInvalid = !PersonUtils.isValidEmail(email);
 
-            if (!PersonUtils.isValidEmail(email)) {
-                throw new InvalidDataException("Invalid email: " + email);
+        if (firstEmpty) sb.append("firstName: cannot be empty; ");
+        if (lastEmpty) sb.append("lastName: cannot be empty; ");
+        if (emailInvalid) sb.append("email: invalid format; ");
+
+        if (sb.length() > 0) {
+            // preserve previous behavior for single-name errors
+            if ((firstEmpty || lastEmpty) && !emailInvalid) {
+                throw new IllegalArgumentException("Name cannot be empty");
             }
-        } catch (InvalidDataException e) {
-            throw new RuntimeException("Invalid customer data: " + e.getMessage(), e);
+            if (emailInvalid && !firstEmpty && !lastEmpty) {
+                throw new RuntimeException(new InvalidDataException("Invalid email: " + email));
+            }
+            throw new RuntimeException(new InvalidDataException(sb.toString()));
         }
+    }
+
+    @Override
+    public void validate() throws InvalidDataException {
+        StringBuilder sb = new StringBuilder();
+        if (!ValidationHelper.isNonEmpty(firstName)) sb.append("firstName: cannot be empty; ");
+        if (!ValidationHelper.isNonEmpty(lastName)) sb.append("lastName: cannot be empty; ");
+        if (!PersonUtils.isValidEmail(email)) sb.append("email: invalid format; ");
+        if (sb.length() > 0) throw new InvalidDataException(sb.toString());
     }
 
     public static Comparator<Customer> byFirstName() {

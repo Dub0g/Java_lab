@@ -16,6 +16,21 @@ public class GenericRepository<T> {
     }
 
     public void add(T item) {
+        logger.info("Attempting to add item: " + item);
+        if (item == null) {
+            logger.warning("Cannot add null item");
+            return;
+        }
+
+        if (item instanceof main.ua.Electronics_Store.model.Validatable v) {
+            try {
+                v.validate();
+            } catch (Exception e) {
+                logger.severe("Validation failed for item: " + e.getMessage());
+                throw new RuntimeException(e);
+            }
+        }
+
         items.add(item);
         logger.info("Added: " + item);
     }

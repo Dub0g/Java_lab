@@ -1,6 +1,7 @@
 package main.ua.Electronics_Store.model;
 
 import main.ua.Electronics_Store.util.PersonUtils;
+import main.ua.Electronics_Store.exceptions.InvalidDataException;
 
 import java.util.Objects;
 
@@ -28,9 +29,10 @@ public class Person {
     }
 
     public void setFirstName(String firstName) {
-        if (PersonUtils.isValidName(firstName)) {
-            this.firstName = PersonUtils.capitalizeText(firstName);
+        if (!PersonUtils.isValidName(firstName)) {
+            throw new RuntimeException(new InvalidDataException("firstName: invalid or empty"));
         }
+        this.firstName = PersonUtils.capitalizeText(firstName);
     }
 
     public String getLastName() {
@@ -38,9 +40,10 @@ public class Person {
     }
 
     public void setLastName(String lastName) {
-        if (PersonUtils.isValidName(lastName)) {
-            this.lastName = PersonUtils.capitalizeText(lastName);
+        if (!PersonUtils.isValidName(lastName)) {
+            throw new RuntimeException(new InvalidDataException("lastName: invalid or empty"));
         }
+        this.lastName = PersonUtils.capitalizeText(lastName);
     }
 
     public String getEmail() {
@@ -48,12 +51,10 @@ public class Person {
     }
 
     public void setEmail(String email) {
-        if (email != null) {
-            String formattedEmail = PersonUtils.formatEmail(email);
-            if (PersonUtils.isValidEmail(formattedEmail)) {
-                this.email = formattedEmail;
-            }
-        }
+        if (email == null) throw new RuntimeException(new InvalidDataException("email: cannot be null"));
+        String formattedEmail = PersonUtils.formatEmail(email);
+        if (!PersonUtils.isValidEmail(formattedEmail)) throw new RuntimeException(new InvalidDataException("email: invalid format"));
+        this.email = formattedEmail;
     }
 
     public static Person createPerson(String firstName, String lastName) {
